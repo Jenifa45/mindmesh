@@ -16,7 +16,7 @@ A collaborative AI workspace combining project management, document-aware chat, 
 
 | Step | Purpose | Command |
 |------|---------|---------|
-| 1 | Clone the repository | `git clone https://github.com/Jenifa45/MindMesh_project.git` |
+| 1 | Clone the repository | `git clone https://github.com/Jenifa02/Mind-Mesh-project.git` |
 | 2 | Add changes | `git add .` |
 | 3 | Commit changes | `git commit -m "your changes"` |
 | 4 | Push to your branch | `git push origin <your-branch>` |
