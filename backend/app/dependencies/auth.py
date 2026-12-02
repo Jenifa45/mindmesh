@@ -1,6 +1,6 @@
 import os
 
-import httpx 
+import httpx  # type: ignore[import-not-found]
 from dotenv import load_dotenv
 from fastapi import Depends, HTTPException, status
 from fastapi.security import (
