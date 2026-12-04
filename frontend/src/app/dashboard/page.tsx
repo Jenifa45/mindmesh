@@ -11,38 +11,34 @@ export default function DashboardPage() {
   const router = useRouter();
 
   const [email, setEmail] = useState("");
+  const [apiError, setApiError] = useState("");
 
   useEffect(() => {
     async function getUser() {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      try {
+        const {
+          data: { user },
+        } = await supabase.auth.getUser();
 
-      if (!user) {
-        router.replace("/login");
-        return;
+        if (!user) {
+          router.replace("/login");
+          return;
+        }
+
+        setEmail(user.email ?? "");
+
+        const response = await apiFetch("/me");
+
+        if (!response.ok) {
+          setApiError(`FastAPI authentication failed: ${response.status}`);
+        }
+      } catch (error) {
+        setApiError(
+          error instanceof Error
+            ? error.message
+            : "Unable to connect to the server. Please check your connection."
+        );
       }
-
-      setEmail(user.email ?? "");
-
-      // Get JWT access token
-      const {
-        data: { session },
-      } = await supabase.auth.getSession();
-
-      console.log("JWT TOKEN:", session?.access_token);
-
-      // Send JWT token to FastAPI
-      const response = await apiFetch("/me");
-
-      if (!response.ok) {
-        console.error("FastAPI authentication failed:", response.status);
-        return;
-      }
-
-      const data = await response.json();
-
-      console.log("FastAPI response:", data);
     }
 
     getUser();
@@ -95,6 +91,15 @@ export default function DashboardPage() {
           </div>
         </div>
       </nav>
+
+      {apiError && (
+        <p
+          role="alert"
+          className="mx-auto mt-6 max-w-7xl rounded-lg border border-red-200 bg-red-50 px-6 py-3 text-sm text-red-700 lg:px-10"
+        >
+          {apiError}
+        </p>
+      )}
 
       {/* Dashboard */}
       <section className="mx-auto max-w-7xl px-6 py-12 lg:px-10">

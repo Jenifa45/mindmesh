@@ -1,7 +1,7 @@
-
 "use client";
 
 import { useState } from "react";
+import { createClient } from "@/lib/client";
 
 type ChatMessage = {
   id: number;
@@ -12,59 +12,109 @@ type ChatMessage = {
 export default function ChatPage() {
   const [message, setMessage] = useState("");
   const [messages, setMessages] = useState<ChatMessage[]>([]);
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSendMessage(
+  async function handleSendMessage(
     event: React.FormEvent<HTMLFormElement>
   ) {
     event.preventDefault();
 
     const trimmedMessage = message.trim();
 
-    // Prevent empty messages
-    if (!trimmedMessage) {
-      return;
-    }
+    if (!trimmedMessage || isLoading) return;
 
-    // Create the user's message
     const userMessage: ChatMessage = {
       id: Date.now(),
       text: trimmedMessage,
       sender: "user",
     };
 
-    // Temporary AI reply for testing
-    const aiMessage: ChatMessage = {
-      id: Date.now() + 1,
-      text: `You said: ${trimmedMessage}`,
-      sender: "ai",
-    };
-
-    // Add both messages in order
-    setMessages((previousMessages) => [
-      ...previousMessages,
-      userMessage,
-      aiMessage,
-    ]);
-
-    // Clear the input box
+    setMessages((previous) => [...previous, userMessage]);
     setMessage("");
+    setIsLoading(true);
+
+    try {
+      // 1. Get Supabase access token
+      const supabase = createClient();
+
+      const {
+        data: { session },
+        error,
+      } = await supabase.auth.getSession();
+
+      if (error) throw error;
+
+      if (!session?.access_token) {
+        throw new Error("Please login again. Access token not found.");
+      }
+
+      // 2. Send message to FastAPI
+      const response = await fetch(
+        "http://127.0.0.1:8000/chat/",
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+            Authorization: `Bearer ${session.access_token}`,
+          },
+          body: JSON.stringify({
+            message: trimmedMessage,
+            project_id: "test_project",
+            conversation_history: messages.map((msg) => ({
+              role: msg.sender === "user" ? "user" : "assistant",
+              content: msg.text,
+            })),
+          }),
+        }
+      );
+
+      const data = await response.json();
+
+      if (!response.ok) {
+        throw new Error(data.detail || "Backend request failed");
+      }
+
+      // 3. Display backend reply
+      const aiMessage: ChatMessage = {
+        id: Date.now() + 1,
+        text: data.reply,
+        sender: "ai",
+      };
+
+      setMessages((previous) => [...previous, aiMessage]);
+
+    } catch (error) {
+      console.error("Chat error:", error);
+
+      const errorMessage: ChatMessage = {
+        id: Date.now() + 1,
+        text:
+          error instanceof Error
+            ? error.message
+            : "Something went wrong",
+        sender: "ai",
+      };
+
+      setMessages((previous) => [...previous, errorMessage]);
+
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   return (
     <main className="flex min-h-screen items-center justify-center bg-slate-100 p-4">
       <section className="flex h-[80vh] min-h-[400px] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg">
-        {/* Chat Header */}
+
         <header className="border-b border-slate-200 bg-indigo-600 px-6 py-4 text-white">
           <h1 className="text-xl font-bold">
             MindMesh AI Chat
           </h1>
-
           <p className="mt-1 text-sm text-indigo-100">
             Your AI teammate is ready to help
           </p>
         </header>
 
-        {/* Message Display Area */}
         <div
           className="flex-1 space-y-4 overflow-y-auto p-6"
           aria-live="polite"
@@ -92,21 +142,21 @@ export default function ChatPage() {
                   }`}
                 >
                   <p className="mb-1 text-xs font-semibold">
-                    {msg.sender === "user"
-                      ? "You"
-                      : "AI Teammate"}
+                    {msg.sender === "user" ? "You" : "AI Teammate"}
                   </p>
-
-                  <p className="whitespace-pre-wrap">
-                    {msg.text}
-                  </p>
+                  <p className="whitespace-pre-wrap">{msg.text}</p>
                 </div>
               </div>
             ))
           )}
+
+          {isLoading && (
+            <p className="text-sm text-slate-500">
+              AI Teammate is typing...
+            </p>
+          )}
         </div>
 
-        {/* Message Input */}
         <form
           onSubmit={handleSendMessage}
           className="flex gap-3 border-t border-slate-200 p-4"
@@ -114,9 +164,7 @@ export default function ChatPage() {
           <input
             type="text"
             value={message}
-            onChange={(event) =>
-              setMessage(event.target.value)
-            }
+            onChange={(event) => setMessage(event.target.value)}
             placeholder="Type your message..."
             aria-label="Type your message"
             className="min-w-0 flex-1 rounded-xl border border-slate-300 px-4 py-3 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-100"
@@ -124,12 +172,13 @@ export default function ChatPage() {
 
           <button
             type="submit"
-            disabled={!message.trim()}
+            disabled={!message.trim() || isLoading}
             className="rounded-xl bg-indigo-600 px-5 py-3 text-sm font-semibold text-white transition hover:bg-indigo-700 disabled:cursor-not-allowed disabled:opacity-50"
           >
-            Send
+            {isLoading ? "Sending..." : "Send"}
           </button>
         </form>
+
       </section>
     </main>
   );
