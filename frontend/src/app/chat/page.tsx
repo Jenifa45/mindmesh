@@ -50,7 +50,7 @@ export default function ChatPage() {
 
       // 2. Send message to FastAPI
       const response = await fetch(
-        "https://mindmesh-3601.onrender.com/chat/",
+        "https://mindmesh-hgc2.onrender.com/chat/",
         {
           method: "POST",
           headers: {
