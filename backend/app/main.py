@@ -2,6 +2,7 @@
 from fastapi import FastAPI, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel, Field
+from app.dependencies.auth import get_current_user
 
 from app.routes.user import router as users_router
 from app.routes.project import router as projects_router
