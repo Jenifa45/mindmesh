@@ -12,6 +12,5 @@ class Settings:
 
     # Groq AI Configuration
     groq_api_key = os.getenv("GROQ_API_KEY")
-
-
+    groq_model = os.getenv("GROQ_MODEL")
 settings = Settings()
