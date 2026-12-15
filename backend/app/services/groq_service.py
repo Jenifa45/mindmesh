@@ -50,7 +50,22 @@ async def generate_reply(
 
     print(f"Groq API Time: {end_time - start_time:.2f} seconds")
 
-    return (
-        response.choices[0].message.content
-        or "Sorry, I couldn't generate a response."
-    )
+    message = response.choices[0].message
+
+    if message.tool_calls:
+        return {
+            "type": "tool_call",
+            "tool_calls": [
+                {
+                    "id": tool.id,
+                    "name": tool.function.name,
+                    "arguments": tool.function.arguments
+                }
+                for tool in message.tool_calls
+            ]
+        }
+
+    return {
+        "type": "text",
+        "content": message.content or "Sorry, I couldn't generate a response."
+    }
